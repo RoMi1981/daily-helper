@@ -1,0 +1,19 @@
+FROM python:3.12-slim
+
+# libatomic1: Playwright's bundled node needs it; python:3.12-slim on Debian 13.8 no longer ships it
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.txt .
+# Chromium and its system deps come from the same layer as the pip install
+RUN pip install --no-cache-dir -r requirements.txt pytest pytest-playwright pytest-xdist==3.9.0 httpx \
+    && playwright install chromium --with-deps
+
+COPY app/ ./
+COPY tests/ tests/
+
+# One app and one browser per worker, a file stays with one of them.
+CMD ["python", "-m", "pytest", "tests/e2e/", "-n", "4", "--dist", "loadfile", "-v", "--tb=short", "-rs", "--browser", "chromium"]

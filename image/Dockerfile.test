@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt pytest httpx icalendar==6.3.1 pytest-xdist==3.9.0
+
+COPY app/ ./
+COPY tests/ tests/
+
+# loadfile: the integration tests share one repository and are all in one file, so they
+# still run one after the other.
+CMD ["python", "-m", "pytest", "tests/", "--ignore=tests/e2e", "-n", "4", "--dist", "loadfile", "-v", "--tb=short"]
